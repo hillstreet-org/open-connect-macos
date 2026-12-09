@@ -1,0 +1,36 @@
+name: Build macOS app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version || true
+          swift --version
+
+      - name: Select latest Xcode
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          xcodebuild -version
+
+      - name: Build
+        run: swift build
+
+      - name: Assemble and sign app bundle (ad-hoc)
+        run: |
+          chmod +x Scripts/make-app.sh
+          ./Scripts/make-app.sh
+          test -x OpenConnectMacOS.app/Contents/MacOS/OpenConnectMacOS
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" OpenConnectMacOS.app/Contents/Info.plist
+          codesign -d --entitlements - OpenConnectMacOS.app 2>/dev/null | grep -A2 associated-domains || true
